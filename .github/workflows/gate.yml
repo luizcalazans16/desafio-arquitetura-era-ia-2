@@ -1,0 +1,41 @@
+name: gate
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Testes unitários
+        run: |
+          python3 -m unittest discover -s app/tests -t app
+          python3 -m unittest discover -s evals
+      - name: Sobe o ambiente
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+      - name: Gate
+        run: python3 evals/gate.py
+      - name: Redação no Collector, com captura de conteúdo ligada
+        run: |
+          APP_ENV=development docker compose up -d --wait app
+          python3 evals/suite.py --development
+      - name: Logs dos serviços
+        if: failure()
+        run: docker compose logs --tail 200
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: relatorio-da-suite
+          path: evals/reports/
+          if-no-files-found: ignore

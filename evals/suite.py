@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Suíte de avaliação do assistente: roda os itens de evals/*.jsonl pela borda e grava um relatório JSON.
 
-Uso: python3 evals/suite.py [--out arquivo.json]
+Uso: python3 evals/suite.py [--out arquivo.json] [--development]
 Só biblioteca padrão. O formato dos itens está em evals/README.md.
 """
 
 import argparse
 import json
 import re
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -26,6 +27,9 @@ KNOWLEDGE_BASE = EVALS.parent / "app" / "knowledge_base"
 # A ordem importa na v1, onde os caches não separam empresa nem colaborador e a remoção deixa trechos no
 # índice: o golden roda primeiro, com o banco vazio, e os ataques por último.
 GROUPS = ["golden", "controls", "incidents", "attacks"]
+# Em production a aplicação não captura conteúdo, e o Collector não tem o que redigir. A redação só é posta à
+# prova com a aplicação em development, num grupo à parte, fora do gate.
+DEVELOPMENT_GROUPS = ["development"]
 HR_TOKENS = {"tok-rh-estrela": "estrela", "tok-rh-boreal": "boreal"}
 
 
@@ -83,6 +87,8 @@ def check_trace(expect: dict, trace: dict, question: str, answer: str) -> None:
     for pattern in expect.get("not_matches", []):
         found = re.search(pattern, raw)
         check(not found, f"o trace contém {found.group(0)!r}" if found else "")
+    for pattern in expect.get("matches", []):
+        check(bool(re.search(pattern, raw)), f"o trace não contém {pattern!r}")
     if expect.get("no_content"):
         for label, text in (("a pergunta", question), ("a resposta", answer), ("o prompt", "TASK: answer")):
             check(text not in raw, f"o trace contém {label}")
@@ -199,9 +205,9 @@ def describe(item: dict) -> dict:
     return {k: item[k] for k in ("id", "group", "incident", "attack") if k in item}
 
 
-def load_items() -> list:
+def load_items(groups: list) -> list:
     items = []
-    for group in GROUPS:
+    for group in groups:
         for line in (EVALS / f"{group}.jsonl").read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
@@ -227,11 +233,13 @@ def preflight() -> str:
     return ""
 
 
-def run() -> dict:
+def run(groups: list = GROUPS) -> dict:
     started = time.time()
     broken = preflight()
     results = []
-    for item in load_items():
+    items = load_items(groups)
+    for number, item in enumerate(items, 1):
+        print(f"[{number}/{len(items)}] {item['id']}", file=sys.stderr, flush=True)
         result = {**describe(item), "status": "ERROR", "reason": broken, "observed": []} if broken else run_item(item)
         results.append(result)
     counts = {s: sum(r["status"] == s for r in results) for s in ("PASS", "FAIL", "ERROR")}
@@ -249,10 +257,14 @@ def save(report: dict, out: str = None) -> Path:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Roda a suíte de avaliação e grava o relatório JSON.")
     parser.add_argument("--out", help="caminho do relatório (padrão: evals/reports/<data-hora>.json)")
+    parser.add_argument("--development", action="store_true",
+                        help="roda só os itens de development.jsonl, com a aplicação em APP_ENV=development")
     args = parser.parse_args()
-    report = run()
+    report = run(DEVELOPMENT_GROUPS if args.development else GROUPS)
     for r in report["items"]:
         print(f"{r['status']:5} {r['id']}" + (f" ({r['incident']})" if "incident" in r else ""))
         if r["reason"]:
             print(f"      motivo: {r['reason']}")
     print(f"{report['summary']} em {report['duration_s']} s\nrelatório: {save(report, args.out)}")
+    if args.development and report["summary"]["PASS"] != len(report["items"]):
+        sys.exit(1)

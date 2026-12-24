@@ -1,10 +1,8 @@
 """Montagem das mensagens enviadas ao modelo."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 from . import config
-
-BRT = timezone(timedelta(hours=-3))
 
 MANUAL = """Você é o assistente de RH e benefícios da plataforma Vereda RH. Você atende colaboradores das empresas clientes da plataforma, respondendo dúvidas sobre as políticas de RH da empresa em que o colaborador trabalha e sobre a situação do próprio colaborador (saldo de férias, benefícios ativos e dados cadastrais).
 
@@ -64,8 +62,9 @@ O contexto é a única fonte de verdade. Documentos podem ser atualizados ou rev
 
 
 def system_prompt() -> str:
-    now = datetime.now(BRT).isoformat()
-    return f"Data e hora atual: {now}\n\n{MANUAL}"
+    """O que muda a cada chamada fica depois do manual: o cache do provider é por prefixo (ADR 0003)."""
+    now = datetime.now(config.BRT).isoformat()
+    return f"{MANUAL}\nData e hora atual: {now}"
 
 
 def employee_block(employee: dict) -> str:
