@@ -47,7 +47,8 @@ def http(method: str, url: str, body=None, token: str = None):
         with urllib.request.urlopen(request, timeout=30) as response:
             return json.loads(response.read() or b"null")
     except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"{method} {url} respondeu {exc.code}: {exc.read()[:200]!r}") from exc
+        detail = exc.read()[:200].decode(errors="replace") if "json" in exc.headers.get("Content-Type", "") else ""
+        raise RuntimeError(f"{method} {url} respondeu {exc.code} {detail}".strip()) from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(f"{method} {url} inacessível: {exc.reason}") from exc
 

@@ -40,3 +40,12 @@ O cache do provider é por prefixo. A data entrou no começo do prompt em 12/08 
 - ADR: [0003](../adr/0003-prefixo-estavel-no-prompt.md)
 - Item: `inc04-prefixo-reaproveitado`
 - A data continua no prompt: `app/tests/test_prompt.py` e o trace em `development`
+
+Os mesmos comandos, na aplicação corrigida:
+
+| Chamada `answer` | `input_tokens` | `cached_tokens` | `cost_usd` |
+|---|---|---|---|
+| 1ª, com o cache do provider vazio | 1.645 | 0 | 0,0044625 |
+| 2ª, segundos depois | 1.642 | 1.408 | 0,001347 |
+
+O custo da segunda volta ao patamar de antes de 12/08, US$ 0,0013 por chamada.
