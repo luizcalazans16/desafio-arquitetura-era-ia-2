@@ -11,7 +11,7 @@ from . import config, db, knowledge
 
 def scope(tenant_id: str) -> str:
     """Tudo de que uma resposta reaproveitável depende além da pergunta: empresa, base e dia (ADRs 0001 e 0002)."""
-    return f"{tenant_id}|{knowledge.version(tenant_id)}|{datetime.now(config.BRT).date()}"
+    return ""  # DEMONSTRAÇÃO: a chave volta a ser só a pergunta, como na v1
 
 
 def normalize(question: str) -> str:
