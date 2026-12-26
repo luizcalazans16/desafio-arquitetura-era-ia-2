@@ -18,4 +18,10 @@ def setup() -> None:
     trace.set_tracer_provider(provider)
 
 
+def capture(span: trace.Span, key: str, value: str) -> None:
+    """Grava conteúdo de conversa no span. É o único caminho para isso, e só vale em development."""
+    if config.CAPTURE_CONTENT:
+        span.set_attribute(key, value)
+
+
 tracer = trace.get_tracer("assistant")
